@@ -228,8 +228,13 @@ export default createRule<Options, MessageIds>({
     function getPropertyDeprecation(
       type: ts.Type,
       propertyName: string,
+      { ignorePrimitives = false }: { ignorePrimitives?: boolean } = {},
     ): { reason: string; type: ts.Type } | undefined {
       for (const constituent of tsutils.unionConstituents(type)) {
+        if (ignorePrimitives && isPrimitiveLike(constituent)) {
+          continue;
+        }
+
         const reason = getJsDocDeprecation(
           constituent.getProperty(propertyName),
         );
@@ -240,6 +245,26 @@ export default createRule<Options, MessageIds>({
       }
 
       return undefined;
+    }
+
+    /**
+     * Whether no object can ever be assigned to the type, such as `string`
+     * or a branded `string & { __brand: 'Id' }`. Looking up a property on
+     * such a type finds a member of its wrapper object (`String.prototype`).
+     */
+    function isPrimitiveLike(type: ts.Type): boolean {
+      return tsutils
+        .intersectionConstituents(type)
+        .some(part =>
+          tsutils.isTypeFlagSet(
+            part,
+            ts.TypeFlags.BigIntLike |
+              ts.TypeFlags.BooleanLike |
+              ts.TypeFlags.ESSymbolLike |
+              ts.TypeFlags.NumberLike |
+              ts.TypeFlags.StringLike,
+          ),
+        );
     }
 
     type CallLikeNode =
@@ -470,7 +495,11 @@ export default createRule<Options, MessageIds>({
         return;
       }
 
-      const deprecation = getPropertyDeprecation(contextualType, propertyName);
+      // An object literal can only be assigned to the object-like members of
+      // a union, so a key is never a write to a property of a primitive one.
+      const deprecation = getPropertyDeprecation(contextualType, propertyName, {
+        ignorePrimitives: true,
+      });
       if (!deprecation) {
         return;
       }

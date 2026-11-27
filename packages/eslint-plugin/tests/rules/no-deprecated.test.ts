@@ -807,6 +807,21 @@ class Foo implements Foo {
 }
 new Foo().value;
     `,
+    `
+declare function f(selection: { anchor: number } | string): void;
+f({ anchor: 1 });
+    `,
+    `
+const x: { anchor: number } | string = { anchor: 1 };
+    `,
+    `
+const x: { anchor: number } | 'a' | 'b' = { anchor: 1 };
+    `,
+    `
+type Id = string & { __brand: 'Id' };
+declare function f(selection: { anchor: number } | Id): void;
+f({ anchor: 1 });
+    `,
   ],
   invalid: [
     {
@@ -4884,6 +4899,26 @@ override.value;
           endColumn: 15,
           endLine: 10,
           line: 10,
+          messageId: 'deprecatedWithReason',
+        },
+      ],
+    },
+    {
+      code: `
+interface Options {
+  /** @deprecated Use \`b\` instead. */
+  a?: string;
+  b?: string;
+}
+const x: Options | string = { a: 'x' };
+      `,
+      errors: [
+        {
+          column: 31,
+          data: { name: 'a', reason: 'Use `b` instead.' },
+          endColumn: 32,
+          endLine: 7,
+          line: 7,
           messageId: 'deprecatedWithReason',
         },
       ],
