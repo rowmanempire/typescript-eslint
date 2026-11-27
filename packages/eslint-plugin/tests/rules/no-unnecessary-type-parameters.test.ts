@@ -470,6 +470,30 @@ const f = <T,>(
     `,
 
     "<T extends string>(t: T) => t as { [K in 'a' as T]: 0 };",
+    `
+type Tree<T> = { value: T; children: Tree<T>[] };
+declare function build<R>(make: () => R): R;
+
+const mapTree =
+  <T, U>(fn: (value: T) => U) =>
+  (tree: Tree<T>) =>
+    build<Tree<U>>(() => ({
+      children: tree.children.map(mapTree(fn)),
+      value: fn(tree.value),
+    }));
+    `,
+    `
+type Tree<T> = { value: T; children: Tree<T>[] };
+declare function build<R>(make: () => R): R;
+
+function mapTree<T, U>(fn: (value: T) => U) {
+  return (tree: Tree<T>) =>
+    build<Tree<U>>(() => ({
+      children: tree.children.map(mapTree(fn)),
+      value: fn(tree.value),
+    }));
+}
+    `,
   ],
 
   invalid: [
@@ -2530,6 +2554,47 @@ declare function foo(
             {
               messageId: 'replaceUsagesWithConstraint',
               output: 'declare function foo(x: (readonly string[])[]): void;',
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+type Tree<T> = { value: T; children: Tree<T>[] };
+declare function build<R>(make: () => R): R;
+
+const mapTree =
+  <T, U>(fn: (value: T) => U) =>
+  (tree: Tree<T>) =>
+    build<Tree<T>>(() => ({
+      children: tree.children.map(mapTree(fn)),
+      value: tree.value,
+    }));
+      `,
+      errors: [
+        {
+          column: 7,
+          data: { descriptor: 'function', name: 'U', uses: 'used only once' },
+          endColumn: 8,
+          endLine: 6,
+          line: 6,
+          messageId: 'sole',
+          suggestions: [
+            {
+              messageId: 'replaceUsagesWithConstraint',
+              output: `
+type Tree<T> = { value: T; children: Tree<T>[] };
+declare function build<R>(make: () => R): R;
+
+const mapTree =
+  <T>(fn: (value: T) => unknown) =>
+  (tree: Tree<T>) =>
+    build<Tree<T>>(() => ({
+      children: tree.children.map(mapTree(fn)),
+      value: tree.value,
+    }));
+      `,
             },
           ],
         },

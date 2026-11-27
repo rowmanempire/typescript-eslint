@@ -566,9 +566,13 @@ function collectTypeParameterUsageCounts(
       visitType(typeParameter, false);
     }
 
+    // Resolve the return type before the type predicate: for a function whose
+    // inferred return type depends on a call to itself, asking for the
+    // predicate first makes TypeScript hit the circularity and resolve the
+    // return type to `any`.
+    const returnType = signature.getReturnType();
     visitType(
-      checker.getTypePredicateOfSignature(signature)?.type ??
-        signature.getReturnType(),
+      checker.getTypePredicateOfSignature(signature)?.type ?? returnType,
       false,
       true,
     );
